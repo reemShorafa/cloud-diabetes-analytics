@@ -92,12 +92,47 @@ def preparation():
 
 def analytics():
     st.title("Analytics")
-    st.info("Choose a dataset and configure an analysis here.")
+    st.caption("Demo mode · Jobs are saved for this browser session.")
+
+    dataset_name = st.session_state.get("dataset_name")
+    if dataset_name is None:
+        st.info("Select a CSV file in Dataset Management first.")
+        return
+
+    st.write(f"Dataset: {dataset_name}")
+
+    analysis_type = st.selectbox(
+        "Analysis type",
+        [
+            "Supervised Learning",
+            "Unsupervised Learning",
+            "Statistical Analysis",
+            "Aggregation",
+        ],
+    )
+
+    if st.button("Submit job", type="primary"):
+        job_list = st.session_state.setdefault("demo_jobs", [])
+        job_id = f"DEMO-{len(job_list) + 1:03d}"
+        job_list.append({
+            "Job ID": job_id,
+            "Dataset": dataset_name,
+            "Analysis": analysis_type,
+            "Status": "Queued",
+        })
+        st.success(f"{job_id} queued for the demo. Open Jobs Monitoring to see it.")
 
 
 def jobs():
     st.title("Jobs Monitoring")
-    st.info("No jobs yet.")
+    st.caption("Demo mode · Showing jobs submitted in this browser session.")
+
+    job_list = st.session_state.get("demo_jobs", [])
+    if not job_list:
+        st.info("No jobs yet.")
+        return
+
+    st.dataframe(list(reversed(job_list)), hide_index=True)
 
 
 def results():
