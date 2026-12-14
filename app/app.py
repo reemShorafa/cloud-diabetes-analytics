@@ -1,3 +1,5 @@
+from pathlib import Path
+
 import pandas as pd
 import streamlit as st
 
@@ -9,6 +11,11 @@ def dashboard():
     st.info("Demo mode · Choose a page from the sidebar.")
 
 
+def clear_dataset_preview():
+    st.session_state.pop("dataset_preview", None)
+    st.session_state.pop("dataset_name", None)
+
+
 def datasets():
     st.title("Dataset Management")
     st.caption("Demo mode · Select a file to view its details.")
@@ -16,35 +23,71 @@ def datasets():
     uploaded_file = st.file_uploader(
         "Choose a dataset",
         type=["csv", "json", "parquet"],
+        key="dataset_upload",
+        on_change=clear_dataset_preview,
     )
 
     if uploaded_file is None:
+        previous_name = st.session_state.get("dataset_name")
+        if previous_name is not None:
+            st.info(f"The preview for {previous_name} is available in Data Preparation.")
         return
 
-    st.success(f"Selected {uploaded_file.name}")
+    st.write(f"Selected file: {uploaded_file.name}")
     st.write(f"File size: {uploaded_file.size:,} bytes")
 
-    if uploaded_file.name.lower().endswith(".csv"):
-        try:
-            uploaded_file.seek(0)
-            preview = pd.read_csv(uploaded_file, nrows=5, encoding="utf-8-sig")
-        except ValueError:
-            st.error("Could not read this CSV. Check that it is a valid UTF-8 CSV file.")
-            return
-
-        st.subheader("CSV preview")
-        if preview.empty:
-            st.info("This CSV contains column headers but no data rows.")
-        else:
-            st.dataframe(preview, hide_index=True)
-
-    else:
+    if Path(uploaded_file.name).suffix.lower() != ".csv":
         st.info("Preview is currently available for CSV files.")
+        return
+
+    try:
+        uploaded_file.seek(0)
+        preview = pd.read_csv(uploaded_file, nrows=5, encoding="utf-8-sig")
+    except ValueError:
+        st.error("Could not read this CSV. Check that it is a valid UTF-8 CSV file.")
+        return
+
+    st.subheader("CSV preview")
+    if preview.empty:
+        st.info("This CSV contains column headers but no data rows.")
+        return
+
+    st.session_state["dataset_preview"] = preview
+    st.session_state["dataset_name"] = uploaded_file.name
+    st.dataframe(preview, hide_index=True)
 
 
 def preparation():
     st.title("Data Preparation")
-    st.info("Dataset profiling and cleaning options will appear here.")
+    st.caption("Demo mode · Cleaning applies to the first five CSV rows only.")
+
+    preview = st.session_state.get("dataset_preview")
+    if preview is None:
+        st.info("Select a CSV file with data rows in Dataset Management first.")
+        return
+
+    st.write(f"Dataset: {st.session_state['dataset_name']}")
+
+    rows, columns, missing = st.columns(3)
+    rows.metric("Preview rows", len(preview))
+    columns.metric("Columns", len(preview.columns))
+    missing.metric("Missing cells in preview", int(preview.isna().sum().sum()))
+
+    remove_duplicates = st.checkbox("Remove duplicate rows")
+    drop_missing = st.checkbox("Drop rows with missing values")
+
+    cleaned = preview
+    if remove_duplicates:
+        cleaned = cleaned.drop_duplicates()
+    if drop_missing:
+        cleaned = cleaned.dropna()
+
+    st.subheader("Cleaning preview")
+    st.caption(f"Rows removed: {len(preview) - len(cleaned)}")
+    if cleaned.empty:
+        st.info("No rows remain in this preview with the selected options.")
+    else:
+        st.dataframe(cleaned, hide_index=True)
 
 
 def analytics():
