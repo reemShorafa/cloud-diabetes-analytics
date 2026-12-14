@@ -8,7 +8,22 @@ st.set_page_config(page_title="Cloud Diabetes Analytics", layout="wide")
 
 def dashboard():
     st.title("Dashboard")
-    st.info("Demo mode · Choose a page from the sidebar.")
+    st.caption("Demo mode · Activity from this browser session.")
+
+    job_list = st.session_state.get("demo_jobs", [])
+    queued = sum(job["Status"] == "Queued" for job in job_list)
+    completed = sum(job["Status"] == "Completed" for job in job_list)
+
+    total_column, queued_column, completed_column = st.columns(3)
+    total_column.metric("Total jobs", len(job_list))
+    queued_column.metric("Queued", queued)
+    completed_column.metric("Completed", completed)
+
+    st.subheader("Latest jobs")
+    if job_list:
+        st.dataframe(list(reversed(job_list[-5:])), hide_index=True)
+    else:
+        st.info("No jobs yet. Submit a demo job from Analytics.")
 
 
 def clear_dataset_preview():
@@ -84,6 +99,7 @@ def preparation():
 
     st.subheader("Cleaning preview")
     st.caption(f"Rows removed: {len(preview) - len(cleaned)}")
+
     if cleaned.empty:
         st.info("No rows remain in this preview with the selected options.")
     else:
@@ -114,12 +130,14 @@ def analytics():
     if st.button("Submit job", type="primary"):
         job_list = st.session_state.setdefault("demo_jobs", [])
         job_id = f"DEMO-{len(job_list) + 1:03d}"
+
         job_list.append({
             "Job ID": job_id,
             "Dataset": dataset_name,
             "Analysis": analysis_type,
             "Status": "Queued",
         })
+
         st.success(f"{job_id} queued for the demo. Open Jobs Monitoring to see it.")
 
 
@@ -140,10 +158,19 @@ def results():
     results_tab, benchmark_tab = st.tabs(["Results", "Benchmarking"])
 
     with results_tab:
-        st.info("Completed jobs will appear here.")
+        st.info("Results will appear here once a Spark job completes.")
 
     with benchmark_tab:
-        st.info("Spark performance measurements will appear here.")
+        st.caption("Awaiting Spark measurements from cloud runs.")
+        st.dataframe(
+            {
+                "Workers": [1, 2, 4, 8],
+                "Execution time (s)": ["—"] * 4,
+                "Speedup": ["—"] * 4,
+                "Efficiency": ["—"] * 4,
+            },
+            hide_index=True,
+        )
 
 
 page = st.navigation([
