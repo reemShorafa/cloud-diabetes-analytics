@@ -1,6 +1,7 @@
 from pathlib import Path
 
 import pandas as pd
+import pyarrow.parquet as pq
 import streamlit as st
 
 st.set_page_config(page_title="Cloud Diabetes Analytics", layout="wide")
@@ -33,7 +34,7 @@ def clear_dataset_preview():
 
 def datasets():
     st.title("Dataset Management")
-    st.caption("Demo mode · Select a file to view its details.")
+    st.caption("Demo mode · Preview up to five rows from CSV, JSON, or Parquet.")
 
     uploaded_file = st.file_uploader(
         "Choose a dataset",
@@ -45,40 +46,58 @@ def datasets():
     if uploaded_file is None:
         previous_name = st.session_state.get("dataset_name")
         if previous_name is not None:
-            st.info(f"The preview for {previous_name} is available in Data Preparation.")
+            st.info(f"{previous_name} is selected for preparation and analytics.")
         return
 
     st.write(f"Selected file: {uploaded_file.name}")
     st.write(f"File size: {uploaded_file.size:,} bytes")
 
-    if Path(uploaded_file.name).suffix.lower() != ".csv":
-        st.info("Preview is currently available for CSV files.")
-        return
+    file_type = Path(uploaded_file.name).suffix.lower()
 
     try:
         uploaded_file.seek(0)
-        preview = pd.read_csv(uploaded_file, nrows=5, encoding="utf-8-sig")
-    except ValueError:
-        st.error("Could not read this CSV. Check that it is a valid UTF-8 CSV file.")
+
+        if file_type == ".csv":
+            preview = pd.read_csv(uploaded_file, nrows=5, encoding="utf-8-sig")
+
+        elif file_type == ".json":
+            if uploaded_file.size > 5 * 1024 * 1024:
+                st.warning("For this local demo, select a JSON file up to 5 MB.")
+                return
+
+            preview = pd.read_json(uploaded_file, orient="records").head(5)
+
+        else:
+            parquet_file = pq.ParquetFile(uploaded_file)
+            batch = next(parquet_file.iter_batches(batch_size=5), None)
+            if batch is None:
+                st.info("This Parquet file has no data rows.")
+                return
+
+            preview = batch.to_pandas()
+
+    except (ValueError, OSError, TypeError):
+        st.error("Could not preview this file. Check its format and contents.")
         return
 
-    st.subheader("CSV preview")
     if preview.empty:
-        st.info("This CSV contains column headers but no data rows.")
+        st.info("This file has no data rows.")
         return
 
     st.session_state["dataset_preview"] = preview
     st.session_state["dataset_name"] = uploaded_file.name
+
+    st.subheader(f"{file_type[1:].upper()} preview")
     st.dataframe(preview, hide_index=True)
 
 
 def preparation():
     st.title("Data Preparation")
-    st.caption("Demo mode · Cleaning applies to the first five CSV rows only.")
+    st.caption("Demo mode · Cleaning applies only to the preview rows.")
 
     preview = st.session_state.get("dataset_preview")
     if preview is None:
-        st.info("Select a CSV file with data rows in Dataset Management first.")
+        st.info("Select a dataset with data rows in Dataset Management first.")
         return
 
     st.write(f"Dataset: {st.session_state['dataset_name']}")
@@ -93,7 +112,11 @@ def preparation():
 
     cleaned = preview
     if remove_duplicates:
-        cleaned = cleaned.drop_duplicates()
+        try:
+            cleaned = cleaned.drop_duplicates()
+        except TypeError:
+            st.warning("Duplicate removal is unavailable for nested values in this preview.")
+
     if drop_missing:
         cleaned = cleaned.dropna()
 
@@ -113,7 +136,7 @@ def analytics():
     dataset_name = st.session_state.get("dataset_name")
     preview = st.session_state.get("dataset_preview")
     if dataset_name is None or preview is None:
-        st.info("Select a CSV file in Dataset Management first.")
+        st.info("Select a dataset in Dataset Management first.")
         return
 
     columns = preview.columns.tolist()
