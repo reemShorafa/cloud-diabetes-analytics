@@ -116,8 +116,10 @@ def analytics():
         st.info("Select a CSV file in Dataset Management first.")
         return
 
-    st.write(f"Dataset: {dataset_name}")
+    columns = preview.columns.tolist()
+    numeric_columns = preview.select_dtypes(include="number").columns.tolist()
 
+    st.write(f"Dataset: {dataset_name}")
     analysis_type = st.selectbox(
         "Analysis type",
         [
@@ -128,26 +130,69 @@ def analytics():
         ],
     )
 
-    settings = "—"
-    can_submit = True
-
     if analysis_type == "Aggregation":
-        group_column = st.selectbox("Group by", preview.columns.tolist())
+        group_column = st.selectbox("Group by", columns)
         operation = st.selectbox("Operation", ["Count", "Average"])
-        settings = f"Group by {group_column} · {operation}"
+        settings = f"Group by {group_column} · Count"
 
         if operation == "Average":
-            numeric_columns = preview.select_dtypes(include="number").columns.tolist()
-            if numeric_columns:
-                value_column = st.selectbox("Column to average", numeric_columns)
-                settings = f"Group by {group_column} · Average of {value_column}"
-            else:
+            if not numeric_columns:
                 st.warning("This preview has no numeric columns to average.")
-                can_submit = False
+                return
 
-    if st.button("Submit job", type="primary", disabled=not can_submit):
+            value_column = st.selectbox("Column to average", numeric_columns)
+            settings = f"Group by {group_column} · Average of {value_column}"
+
+    elif analysis_type == "Statistical Analysis":
+        if len(numeric_columns) < 2:
+            st.warning("Correlation requires at least two numeric columns.")
+            return
+
+        first_column = st.selectbox("First numeric column", numeric_columns)
+        second_options = [
+            column for column in numeric_columns if column != first_column
+        ]
+        second_column = st.selectbox("Second numeric column", second_options)
+        settings = f"Correlation · {first_column} and {second_column}"
+
+    elif analysis_type == "Supervised Learning":
+        if len(numeric_columns) < 2:
+            st.warning("Regression requires a numeric target and a numeric feature.")
+            return
+
+        target = st.selectbox("Target column", numeric_columns)
+        feature_options = [
+            column for column in numeric_columns if column != target
+        ]
+        features = st.multiselect("Feature columns", feature_options)
+
+        if not features:
+            st.info("Select at least one feature.")
+            return
+
+        settings = f"Regression · Target: {target} · Features: {', '.join(features)}"
+
+    else:
+        if not numeric_columns:
+            st.warning("K-Means requires at least one numeric feature.")
+            return
+
+        features = st.multiselect("Feature columns", numeric_columns)
+        if not features:
+            st.info("Select at least one numeric feature for K-Means.")
+            return
+
+        cluster_count = st.number_input(
+            "Number of clusters (K)",
+            min_value=2,
+            value=2,
+        )
+        settings = f"K-Means · K={cluster_count} · Features: {', '.join(features)}"
+
+    if st.button("Submit job", type="primary"):
         job_list = st.session_state.setdefault("demo_jobs", [])
         job_id = f"DEMO-{len(job_list) + 1:03d}"
+
         job_list.append({
             "Job ID": job_id,
             "Dataset": dataset_name,
@@ -155,6 +200,7 @@ def analytics():
             "Settings": settings,
             "Status": "Queued",
         })
+
         st.success(f"{job_id} queued for the demo. Open Jobs Monitoring to see it.")
 
 
