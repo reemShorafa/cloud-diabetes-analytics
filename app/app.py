@@ -244,7 +244,54 @@ def results():
     results_tab, benchmark_tab = st.tabs(["Results", "Benchmarking"])
 
     with results_tab:
-        st.info("Results will appear here once a Spark job completes.")
+        st.caption("Demo mode · Calculates averages from the selected preview rows.")
+
+        preview = st.session_state.get("dataset_preview")
+        dataset_name = st.session_state.get("dataset_name")
+
+        if preview is None:
+            st.info("Select a dataset in Dataset Management first.")
+        else:
+            st.write(f"Dataset: {dataset_name}")
+
+            group_options = [
+                column
+                for column in preview.columns
+                if preview[column].map(pd.api.types.is_scalar).all()
+            ]
+            numeric_columns = preview.select_dtypes(include="number").columns.tolist()
+
+            if not group_options or not numeric_columns:
+                st.info("An average needs a grouping column and a numeric column.")
+            else:
+                group_column = st.selectbox(
+                    "Group by",
+                    group_options,
+                    key="result_group_column",
+                )
+                value_column = st.selectbox(
+                    "Column to average",
+                    numeric_columns,
+                    key="result_value_column",
+                )
+
+                result_column = f"Average of {value_column}"
+                if result_column == group_column:
+                    result_column = f"{result_column} (result)"
+
+                summary = (
+                    preview.groupby(group_column, dropna=False)[value_column]
+                    .mean()
+                    .reset_index(name=result_column)
+                )
+
+                st.dataframe(summary, hide_index=True)
+                st.download_button(
+                    "Download preview result",
+                    data=summary.to_csv(index=False).encode("utf-8"),
+                    file_name="aggregation_preview.csv",
+                    mime="text/csv",
+                )
 
     with benchmark_tab:
         st.caption("Awaiting Spark measurements from cloud runs.")
