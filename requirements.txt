@@ -1,0 +1,4 @@
+pyspark==4.0.2
+numpy==1.26.4
+streamlit==1.68.0
+pyarrow==17.0.0
