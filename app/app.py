@@ -111,7 +111,8 @@ def analytics():
     st.caption("Demo mode · Jobs are saved for this browser session.")
 
     dataset_name = st.session_state.get("dataset_name")
-    if dataset_name is None:
+    preview = st.session_state.get("dataset_preview")
+    if dataset_name is None or preview is None:
         st.info("Select a CSV file in Dataset Management first.")
         return
 
@@ -127,17 +128,33 @@ def analytics():
         ],
     )
 
-    if st.button("Submit job", type="primary"):
+    settings = "—"
+    can_submit = True
+
+    if analysis_type == "Aggregation":
+        group_column = st.selectbox("Group by", preview.columns.tolist())
+        operation = st.selectbox("Operation", ["Count", "Average"])
+        settings = f"Group by {group_column} · {operation}"
+
+        if operation == "Average":
+            numeric_columns = preview.select_dtypes(include="number").columns.tolist()
+            if numeric_columns:
+                value_column = st.selectbox("Column to average", numeric_columns)
+                settings = f"Group by {group_column} · Average of {value_column}"
+            else:
+                st.warning("This preview has no numeric columns to average.")
+                can_submit = False
+
+    if st.button("Submit job", type="primary", disabled=not can_submit):
         job_list = st.session_state.setdefault("demo_jobs", [])
         job_id = f"DEMO-{len(job_list) + 1:03d}"
-
         job_list.append({
             "Job ID": job_id,
             "Dataset": dataset_name,
             "Analysis": analysis_type,
+            "Settings": settings,
             "Status": "Queued",
         })
-
         st.success(f"{job_id} queued for the demo. Open Jobs Monitoring to see it.")
 
 
