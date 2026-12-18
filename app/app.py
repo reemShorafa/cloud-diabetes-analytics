@@ -1,5 +1,6 @@
 import csv
 import json
+from html import escape
 from itertools import islice
 from pathlib import Path
 import sys
@@ -22,18 +23,111 @@ st.set_page_config(page_title="Cloud Diabetes Analytics", page_icon="📊",
 
 st.markdown("""
 <style>
-[data-testid="stAppViewContainer"] .main .block-container,
-[data-testid="stMainBlockContainer"] {max-width: 1350px; padding-top: 2rem; padding-bottom: 3rem;}
-[data-testid="stSidebar"] {border-right: 1px solid rgba(120,146,163,.22);}
-[data-testid="stSidebar"] h2 {font-size: 1.35rem; letter-spacing: -.03em;}
-[data-testid="stMetric"] {border: 1px solid rgba(120,146,163,.28); border-radius: 14px;
-    padding: 16px; min-height: 115px;}
-[data-testid="stMetricValue"] {font-weight: 650; letter-spacing: -.04em;}
-[data-testid="stMetricLabel"] {font-weight: 550; }
-[data-testid="stDataFrame"] {border-radius: 10px; }
-h1 {letter-spacing: -.045em; font-size: 2.25rem !important;}
-h2,h3 {letter-spacing: -.025em;}
-[data-testid="stButton"] button, [data-testid="stDownloadButton"] button {border-radius: 9px;}
+[data-testid="stMainBlockContainer"], [data-testid="stAppViewContainer"] .main .block-container {
+    max-width: 1540px; padding: 4.5rem 2.1rem 3rem;
+}
+[data-testid="stSidebar"] {border-right:0;background:#102B40}
+[data-testid="stSidebar"] [data-testid="stPageLink"] a,
+[data-testid="stSidebar"] [data-testid="stPageLink"] button {
+    min-height:44px;border-radius:9px;padding:.55rem .7rem;
+    color:#E2EEF5;font-size:.91rem;
+}
+[data-testid="stSidebar"] [data-testid="stPageLink"] a:hover {background:#1B4056;}
+[data-testid="stSidebar"] [data-testid="stPageLink"] [aria-current="page"],
+[data-testid="stSidebar"] [data-testid="stPageLink"] [data-selected="true"] {
+    background:#1B5061;border-left:3px solid #2DD4BF;
+}
+[data-testid="stSidebar"] [data-testid="stVerticalBlock"] {gap:.3rem;}
+.brand {display:flex;align-items:center;gap:.8rem;padding:.5rem 0 1.5rem;}
+.brand-icon {width:44px;height:44px;flex:none;border-radius:13px;background:#13A39B;
+    display:grid;place-items:center;color:#fff;font:bold 28px sans-serif;}
+.brand-name {font-size:1.02rem;line-height:1.2;font-weight:750;color:#fff}
+.brand-sub {color:#A8C3D4;font-size:.73rem;margin-top:.3rem;}
+.nav-group {color:#A1BCCC;text-transform:uppercase;font-size:.67rem;font-weight:700;
+    letter-spacing:.08em;margin:.6rem .65rem .25rem;}
+.nav-context {border-top:1px solid #315365;padding:.9rem .65rem 0;color:#DDEBF1;
+    font-size:.84rem;overflow-wrap:anywhere;}
+.nav-context small {color:#A8C3D4;display:block;margin:.75rem 0 .25rem;}
+.page-heading {display:flex;justify-content:space-between;align-items:center;gap:1.25rem;
+    padding:0 0 .8rem;flex-wrap:wrap;}
+.page-heading h1 {font-size:2.05rem!important;font-weight:760;letter-spacing:-.05em;padding:0;margin:0;color:#102B40;}
+.page-heading p {font-size:.93rem;color:#667C8E;margin:.45rem 0 0;line-height:1.5;}
+.mode-pill {display:flex;align-items:center;gap:.45rem;border:1px solid #D6E6E7;background:#EFF9F7;
+    padding:.55rem .78rem;border-radius:8px;color:#0B766F;font-size:.77rem;font-weight:650;white-space:nowrap;}
+.mode-dot {width:8px;height:8px;display:inline-block;border-radius:50%;background:#139E87;flex:none;}
+.kpis {display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:14px;margin:6px 0 5px;}
+.kpi {background:white;border:1px solid #DFE6ED;border-radius:13px;padding:18px;box-shadow:0 2px 5px #102B4008;}
+.kpi-top {display:flex;justify-content:space-between;align-items:center;gap:8px;}
+.kpi-label {font-size:.85rem;font-weight:550;color:#647789;}
+.kpi-symbol {display:grid;place-items:center;flex:none;width:34px;height:34px;border-radius:9px;
+    font-size:1.16rem;font-weight:700;color:var(--kpi-color);background:var(--kpi-bg);}
+.kpi-number {font-size:2.25rem;letter-spacing:-.06em;font-weight:750;color:#102B40;line-height:1.15;margin-top:12px;font-variant-numeric:tabular-nums;}
+.panel {background:white;border:1px solid #DFE6ED;border-radius:14px;padding:20px;min-height:308px;box-shadow:0 2px 5px #102B4008;}
+.panel h2 {font-size:1.12rem!important;font-weight:690;letter-spacing:-.025em;color:#102B40;padding:0;margin:0 0 .3rem}
+.panel .subtitle {color:#768A9B;font-size:.8rem;margin:0 0 1rem;}
+.activity-table {width:100%;border-collapse:collapse;font-size:.82rem;text-align:left;min-width:420px}
+.activity-table th {background:#F5F8FB;color:#64798B;font-weight:600;padding:10px 8px;white-space:nowrap;}
+.activity-table td {padding:11px 8px;border-bottom:1px solid #EBF0F4;color:#243F51;vertical-align:middle;}
+.activity-table td:nth-child(2) {max-width:170px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.activity-table td:last-child {white-space:nowrap;text-align:right;font-variant-numeric:tabular-nums;}
+.activity-table th:last-child {text-align:right;}
+.activity-scroll {overflow:auto;}
+.status-pill {display:inline-flex;align-items:center;gap:5px;border-radius:6px;padding:.24rem .45rem;color:var(--sc);background:var(--sb);font-weight:600;white-space:nowrap;font-size:.73rem;}
+.status-pill i, .legend-dot {width:7px;height:7px;background:var(--sc);border-radius:50%;display:inline-block;flex:none}
+.donut {width:144px;height:144px;margin:.15rem auto 1rem;border-radius:50%;display:grid;place-items:center;background:var(--ring);}
+.donut-hole {width:108px;height:108px;border-radius:50%;background:white;display:flex;align-items:center;justify-content:center;flex-direction:column;}
+.donut-value {font-size:1.8rem;line-height:1;font-weight:750;color:#102B40;}
+.donut-caption {font-size:.72rem;margin-top:5px;color:#768A9B;}
+.status-legend {display:grid;grid-template-columns:1fr 1fr;gap:10px 16px;}
+.legend-item {display:flex;align-items:center;gap:7px;font-size:.78rem;color:#667C8E;}
+.legend-count {margin-left:auto;font-weight:650;color:#102B40;font-variant-numeric:tabular-nums;}
+.workflow-heading {font-size:1.2rem;font-weight:680;color:#102B40;letter-spacing:-.02em;margin:.7rem 0 .1rem;}
+.workflow-icon {display:grid;place-items:center;width:36px;height:36px;border-radius:9px;background:#E6F5F3;color:#087F83;font-size:1.1rem;font-weight:bold;margin:0 0 .3rem;}
+[data-testid="stMetric"] {background:#fff;border:1px solid #DFE6ED;border-radius:13px;padding:17px;box-shadow:0 2px 5px #102B4008;}
+[data-testid="stMetricValue"] {font-weight:720;letter-spacing:-.045em;color:#102B40;}
+[data-testid="stDataFrame"] {border-radius:10px;}
+[data-testid="stButton"] button,[data-testid="stFormSubmitButton"] button,[data-testid="stDownloadButton"] button {min-height:42px;border-radius:9px;font-weight:600;}
+/* Shared visual language for data, analysis and benchmark pages. */
+.context-strip {background:#FFFFFF;border:1px solid #DFE6ED;border-radius:12px;padding:16px 18px;
+    margin:4px 0 14px;display:flex;gap:12px;align-items:center;flex-wrap:wrap;}
+.context-icon {width:38px;height:38px;display:grid;place-items:center;background:#E2F4F2;
+    color:#087F83;border-radius:10px;flex:none;font-size:20px;font-weight:700;}
+.context-label {font-size:.74rem;color:#647789;margin-bottom:3px;}
+.context-value {font-size:.98rem;font-weight:650;color:#102B40;overflow-wrap:anywhere;}
+.context-meta {margin-left:auto;display:flex;gap:7px;flex-wrap:wrap;}
+.context-chip {background:#F2F6F9;border:1px solid #E1E8EF;border-radius:7px;padding:6px 10px;
+    font-size:.76rem;color:#38566B;font-weight:600;}
+.section-title {font-size:1.15rem;font-weight:700;color:#102B40;margin:.6rem 0 .15rem;letter-spacing:-.02em;}
+.info-card {background:#fff;border:1px solid #DFE6ED;border-radius:12px;padding:18px;margin-bottom:.5rem;}
+.info-card h3 {font-size:1.02rem!important;color:#102B40;margin:0 0 .4rem;padding:0;}
+.info-card p {font-size:.85rem;color:#647789;margin:.35rem 0;line-height:1.5;}
+.info-card strong {color:#102B40;}
+.algorithm-info {background:#ECF7F5;border:1px solid #CBE6E2;border-left:4px solid #087F83;
+    padding:14px 17px;border-radius:10px;margin:.5rem 0 1rem;}
+.algorithm-info strong {color:#075B60;font-size:.95rem;}
+.algorithm-info p {color:#395B65;font-size:.84rem;margin:.35rem 0 0;}
+.pipeline {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin:4px 0 8px;}
+.pipe-stage {background:#fff;border:1px solid #DFE6ED;border-radius:12px;padding:14px;}
+.pipe-stage b {display:block;color:#102B40;font-size:.85rem;margin-bottom:6px;}
+.pipe-stage span {color:#647789;font-size:.76rem;overflow-wrap:anywhere;}
+.pipe-stage .pipe-status {display:inline-block;background:#EFF8F6;color:#087F83;border-radius:5px;padding:3px 7px;font-weight:600;margin-top:7px;}
+[data-testid="stRadio"] [role="radiogroup"] {gap:10px;flex-wrap:wrap;}
+[data-testid="stRadio"] [role="radiogroup"] label {border:1px solid #DFE6ED;background:white;
+    padding:10px 14px;border-radius:9px;min-height:42px;}
+[data-testid="stRadio"] [role="radiogroup"] label:has(input:checked) {border-color:#087F83;background:#EAF7F5;}
+[data-testid="stFileUploaderDropzone"] {background:#FFFFFF;border:1px dashed #9CBEC1;border-radius:12px;}
+[data-testid="stTabs"] [role="tablist"] {gap:16px;}
+[data-testid="stTabs"] [role="tab"] {font-weight:600;}
+[data-testid="stDataFrame"] {background:white;}
+@media(min-width:1000px) {.panel {min-height:400px;} .donut {margin:1.5rem auto;}}
+@media(max-width:750px) {.pipeline {grid-template-columns:repeat(2,minmax(0,1fr));}
+.context-meta {margin-left:0;}}
+@media(max-width:750px) {
+ [data-testid="stMainBlockContainer"] {padding:4rem 1rem 2rem;}
+ .kpis {grid-template-columns:repeat(2,minmax(0,1fr))}
+ .kpi:last-child {grid-column:span 2}
+ .status-legend {grid-template-columns:1fr;}
+}
 </style>
 """, unsafe_allow_html=True)
 
@@ -56,8 +150,29 @@ STATUS_ICON = {"Queued": "🟡 Queued", "Running": "🔵 Running",
                "Completed": "🟢 Completed", "Failed": "🔴 Failed"}
 
 def header(title, description):
-    st.title(title)
-    st.caption(description)
+    st.markdown(
+        f'<div class="page-heading"><div><h1>{escape(title)}</h1>'
+        f'<p>{escape(description)}</p></div>'
+        f'<div class="mode-pill"><span class="mode-dot"></span>{escape(mode)}</div></div>',
+        unsafe_allow_html=True,
+    )
+
+def dataset_context(source):
+    if not source:
+        return
+    fmt = escape(str(source.get("format", "")).upper())
+    name = escape(str(source["name"]))
+    count = len(source["columns"])
+    numeric = len(source["numeric"])
+    st.markdown(
+        f'<div class="context-strip"><div class="context-icon">▤</div>'
+        f'<div><div class="context-label">Active dataset</div><div class="context-value">{name}</div></div>'
+        f'<div class="context-meta"><span class="context-chip">{fmt}</span>'
+        f'<span class="context-chip">{count:,} columns</span>'
+        f'<span class="context-chip">{numeric:,} numeric</span></div></div>',
+        unsafe_allow_html=True,
+    )
+
 
 def status_counts(history):
     return {status: sum(j["status"] == status for j in history)
@@ -89,53 +204,104 @@ def job_rows(history):
     } for j in history]
 
 
+STATUS_COLORS = {
+    "Queued": ("#B77917", "#FFF4DC"),
+    "Running": ("#2563EB", "#E9F0FF"),
+    "Completed": ("#0A9675", "#E4F6EF"),
+    "Failed": ("#DC4658", "#FDECEF"),
+}
+
+
 def dashboard():
-    header("Dashboard", "A single view of your distributed data processing workflow.")
+    header("Dashboard", "Monitor the data pipeline, Spark execution and analytical results.")
     job_list = queue.history()
     counts = status_counts(job_list)
-    st.caption(f"Execution environment: {mode}")
-    cards = st.columns(5)
-    for card, label, value in zip(cards,
-        ("Total jobs", "Queued", "Running", "Completed", "Failed"),
-        (len(job_list), counts["Queued"], counts["Running"], counts["Completed"], counts["Failed"])):
-        card.metric(label, value)
+    total = len(job_list)
+    items = [
+        ("Total jobs", total, "#087F83", "#E2F4F2", "▤"),
+        ("Queued", counts["Queued"], *STATUS_COLORS["Queued"], "◷"),
+        ("Running", counts["Running"], *STATUS_COLORS["Running"], "▶"),
+        ("Completed", counts["Completed"], *STATUS_COLORS["Completed"], "✓"),
+        ("Failed", counts["Failed"], *STATUS_COLORS["Failed"], "×"),
+    ]
+    cards = '<div class="kpis">'
+    for label, number, color, bg, symbol in items:
+        cards += (f'<div class="kpi"><div class="kpi-top"><span class="kpi-label">{label}</span>'
+                  f'<span class="kpi-symbol" style="--kpi-color:{color};--kpi-bg:{bg}">{symbol}</span></div>'
+                  f'<div class="kpi-number">{number:,}</div></div>')
+    st.markdown(cards + '</div>', unsafe_allow_html=True)
 
-    left, right = st.columns([3, 2])
+    left, right = st.columns([1.75, 1])
     with left:
-        with st.container(border=True):
-            st.subheader("Recent activity")
-            if job_list:
-                st.dataframe(compact_jobs(job_list[:5]), hide_index=True,
-                             column_config={"Duration (s)": st.column_config.NumberColumn(format="%.2f")})
-            else:
-                st.info("No jobs submitted yet. Results will appear as you run analyses.")
-            st.page_link(jobs_page, label="View all jobs", icon="📋")
+        activity = ('<section class="panel"><h2>Recent activity</h2>'
+                    '<p class="subtitle">Latest five Spark jobs</p>')
+        if job_list:
+            activity += ('<div class="activity-scroll"><table class="activity-table">'
+                         '<thead><tr><th>Analysis</th><th>Dataset</th><th>Status</th><th>Time (s)</th></tr></thead><tbody>')
+            for job in job_list[:5]:
+                color, bg = STATUS_COLORS.get(job["status"], ("#647789", "#F4F7FA"))
+                duration = job.get("duration")
+                value = f"{duration:.2f}" if isinstance(duration, (int, float)) else "—"
+                activity += (f'<tr><td>{escape(str(job["analysis"]))}</td>'
+                             f'<td title="{escape(str(job["dataset"]), quote=True)}">{escape(str(job["dataset"]))}</td>'
+                             f'<td><span class="status-pill" style="--sc:{color};--sb:{bg}"><i></i>'
+                             f'{escape(str(job["status"]))}</span></td><td>{value}</td></tr>')
+            activity += '</tbody></table></div>'
+        else:
+            activity += '<p class="subtitle">No jobs yet. Load a dataset to get started.</p>'
+        st.markdown(activity + '</section>', unsafe_allow_html=True)
+        st.page_link(jobs_page, label="View all jobs", icon=":material/arrow_forward:")
     with right:
-        with st.container(border=True):
-            st.subheader("Job status")
-            if job_list:
-                st.bar_chart(pd.DataFrame({"Status": list(counts),
-                                           "Jobs": list(counts.values())}).set_index("Status"),
-                             color="#168A92", height=230)
-            else:
-                st.caption("Status breakdown is available once a job is submitted.")
-    st.subheader("Data processing workflow")
+        if total:
+            stops, offset = [], 0
+            for status in ("Completed", "Running", "Queued", "Failed"):
+                fraction = counts[status] / total * 100
+                if fraction:
+                    stops.append(f'{STATUS_COLORS[status][0]} {offset:.5f}% {offset+fraction:.5f}%')
+                offset += fraction
+            ring = "conic-gradient(" + ", ".join(stops) + ")" if len(stops)>1 else STATUS_COLORS[next(s for s in counts if counts[s])][0]
+            percentage = counts["Completed"] / total * 100
+        else:
+            ring, percentage = "#E6EDF2", 0
+        legend = ""
+        for status in ("Completed", "Running", "Queued", "Failed"):
+            color = STATUS_COLORS[status][0]
+            legend += (f'<div class="legend-item"><span class="legend-dot" style="--sc:{color}"></span>'
+                       f'{status}<span class="legend-count">{counts[status]:,}</span></div>')
+        st.markdown(
+            f'<section class="panel"><h2>Job completion</h2><p class="subtitle">All recorded jobs</p>'
+            f'<div class="donut" style="--ring:{ring}" role="img" aria-label="{percentage:.0f} percent completed">'
+            f'<div class="donut-hole"><span class="donut-value">{percentage:.0f}%</span>'
+            f'<span class="donut-caption">Completed</span></div></div><div class="status-legend">{legend}</div></section>',
+            unsafe_allow_html=True,
+        )
+    st.markdown('<div class="workflow-heading">Data processing workflow</div>', unsafe_allow_html=True)
+    source = st.session_state.get("source")
+    dataset_status = "Loaded" if source else "No active dataset"
+    cleaning_status = "Profiled" if "profile" in st.session_state else "Not profiled"
+    execution_status = f'{counts["Running"]} running · {counts["Queued"]} queued'
+    output_status = f'{counts["Completed"]} completed jobs'
+    stages = [("Data input", "CSV / JSON / Parquet", dataset_status),
+              ("Preparation", "Spark profile and cleaning", cleaning_status),
+              ("Spark execution", mode, execution_status),
+              ("Result storage", "Cluster storage" if runtime.STORAGE else "Local files", output_status)]
+    pipe = '<div class="pipeline">'
+    for label, detail, status in stages:
+        pipe += (f'<div class="pipe-stage"><b>{escape(label)}</b><span>{escape(detail)}</span>'
+                 f'<br><span class="pipe-status">{escape(status)}</span></div>')
+    st.markdown(pipe + '</div>', unsafe_allow_html=True)
     a, b, c = st.columns(3)
-    with a:
-        with st.container(border=True):
-            st.markdown("**Load data**")
-            st.caption("Upload a file or select CMS beneficiary samples.")
-            st.page_link(dataset_page, label="Dataset Management", icon="📁")
-    with b:
-        with st.container(border=True):
-            st.markdown("**Prepare data**")
-            st.caption("Inspect columns and clean the full dataset.")
-            st.page_link(prep_page, label="Data Preparation", icon="🧹")
-    with c:
-        with st.container(border=True):
-            st.markdown("**Run an analysis**")
-            st.caption("Submit a PySpark job and inspect its output.")
-            st.page_link(analytics_page, label="Analytics", icon="📈")
+    for col, mark, title, description, destination, label, icon in [
+        (a, "↑", "Load data", "Upload CSV, JSON or Parquet, or select CMS samples.", dataset_page, "Dataset Management", ":material/folder_open:"),
+        (b, "✓", "Prepare data", "Inspect quality, remove duplicates and handle missing values.", prep_page, "Data Preparation", ":material/tune:"),
+        (c, "↗", "Run analytics", "Configure Spark analyses and review their results.", analytics_page, "Analytics", ":material/insights:"),
+    ]:
+        with col:
+            with st.container(border=True):
+                st.markdown(f'<div class="workflow-icon">{mark}</div>', unsafe_allow_html=True)
+                st.markdown(f"**{title}**")
+                st.caption(description)
+                st.page_link(destination, label=label, icon=icon)
 
 
 def clear_dataset_preview():
@@ -145,14 +311,23 @@ def clear_dataset_preview():
 
 def datasets():
     header("Dataset Management", "Load and inspect a dataset before running Spark analytics.")
-    st.caption(f"{mode} · CSV, JSON and Parquet · Analysis uses all rows.")
-    uploaded_file = st.file_uploader(
-        "Choose a dataset",
-        type=["csv", "json", "parquet"],
-        key="dataset_upload",
-        on_change=clear_dataset_preview,
-    )
-    use_samples = st.button("Load 2008 Beneficiary samples")
+    left, right = st.columns([1.65, 1])
+    with left:
+        with st.container(border=True):
+            st.subheader("Upload a dataset")
+            uploaded_file = st.file_uploader(
+                "Choose a dataset",
+                type=["csv", "json", "parquet"],
+                key="dataset_upload",
+                on_change=clear_dataset_preview,
+            )
+            st.caption("Preview up to five rows. Spark analyses use the full dataset.")
+    with right:
+        with st.container(border=True):
+            st.subheader("CMS data source")
+            st.caption("Load the configured 2008 Beneficiary Summary samples from the project data directory.")
+            use_samples = st.button("Load 2008 Beneficiary samples", type="primary")
+            st.caption("CMS DE-SynPUF is synthetic research data.")
     if use_samples or (uploaded_file is not None and "source" not in st.session_state):
         clear_dataset_preview()
         try:
@@ -165,15 +340,22 @@ def datasets():
 
     source = st.session_state.get("source")
     if source:
-        st.success(f"Dataset ready: {source['name']}")
-        a, b, c = st.columns(3)
-        a.metric("Format", source["format"].upper())
-        b.metric("Columns", len(source["columns"]))
-        c.metric("Numeric columns", len(source["numeric"]))
-        st.subheader(f"{source['format'].upper()} preview")
-        st.dataframe(st.session_state.dataset_preview, hide_index=True)
-        st.caption("Showing up to five rows; the full dataset remains available for analysis.")
-        st.page_link(prep_page, label="Continue to Data Preparation", icon="🧹")
+        dataset_context(source)
+        preview_tab, schema_tab = st.tabs(["Data preview", "Column schema"])
+        with preview_tab:
+            st.dataframe(st.session_state.dataset_preview, hide_index=True)
+            st.caption("Showing up to five rows; the full dataset remains available for analysis.")
+        with schema_tab:
+            schema_rows = []
+            for field in source.get("schema", {}).get("fields", []):
+                schema_rows.append({"Column": field["name"], "Type": str(field["type"]),
+                                    "Numeric": field["name"] in source["numeric"],
+                                    "Nullable": field.get("nullable")})
+            if schema_rows:
+                st.dataframe(schema_rows, hide_index=True)
+            else:
+                st.info("No schema fields are available.")
+        st.page_link(prep_page, label="Continue to Data Preparation", icon=":material/arrow_forward:")
 
 
 def preparation():
@@ -182,7 +364,7 @@ def preparation():
     if not source:
         empty_dataset()
         return
-    st.write(f"Dataset: {source['name']}")
+    dataset_context(source)
     if "profile" not in st.session_state:
         try:
             with st.spinner("Computing exact statistics for every column…"), runtime.spark_session() as spark:
@@ -196,10 +378,13 @@ def preparation():
             return
 
     profile = st.session_state.profile
-    rows, columns, missing = st.columns(3)
+    rows, columns, missing, complete = st.columns(4)
+    missing_count = sum(c["missing"] for c in profile["details"])
+    cells = profile["rows"] * profile["columns"]
     rows.metric("Total rows", f"{profile['rows']:,}")
     columns.metric("Columns", profile["columns"])
-    missing.metric("Missing cells", f"{sum(c['missing'] for c in profile['details']):,}")
+    missing.metric("Missing cells", f"{missing_count:,}")
+    complete.metric("Cell completeness", f"{100 * (cells - missing_count) / cells:.1f}%" if cells else "N/A")
     detail_df = pd.DataFrame(profile["details"])
     statistics_tab, quality_tab = st.tabs(["Column statistics", "Missing values"])
     with statistics_tab:
@@ -242,7 +427,13 @@ def preparation():
 
     count, preview = st.session_state.get("cleaned", (profile["rows"], st.session_state.dataset_preview))
     st.subheader("Cleaning preview")
-    st.caption(f"Rows removed: {profile['rows'] - count:,} · Rows remaining: {count:,}")
+    before, removed, after, retention = st.columns(4)
+    before.metric("Before", f"{profile['rows']:,}")
+    removed.metric("Removed", f"{profile['rows'] - count:,}")
+    after.metric("After", f"{count:,}")
+    retention.metric("Rows retained", f"{count * 100 / profile['rows']:.1f}%" if profile["rows"] else "N/A")
+    if profile["rows"]:
+        st.progress(min(1.0, max(0.0, count / profile["rows"])))
     if count:
         st.dataframe(preview, hide_index=True)
         st.page_link(analytics_page, label="Continue to Analytics", icon="📈")
@@ -263,19 +454,22 @@ def analytics():
 
     columns = source["columns"]
     numeric_columns = source["numeric"]
-    st.write(f"Dataset: {source['name']}")
+    dataset_context(source)
     cleaning = st.session_state.cleaning
     if any(cleaning.values()):
         st.caption(f"Using {st.session_state.cleaned[0]:,} rows after cleaning.")
-    analysis_type = st.selectbox(
-        "Analysis type",
-        [
-            "Supervised Learning",
-            "Unsupervised Learning",
-            "Statistical Analysis",
-            "Aggregation",
-        ],
-    )
+    methods = {
+        "Supervised Learning": ("Linear regression", "Estimate a numeric target from selected features."),
+        "Unsupervised Learning": ("K-Means clustering", "Group records by similarity of numeric features."),
+        "Statistical Analysis": ("Pearson correlation", "Measure the linear relationship between two numeric variables."),
+        "Aggregation": ("Aggregation", "Group records and calculate counts or averages."),
+    }
+    analysis_type = st.radio("Choose an analysis", list(methods),
+                             format_func=lambda item: methods[item][0], horizontal=True)
+    method_title, method_description = methods[analysis_type]
+    st.markdown(f'<div class="algorithm-info"><strong>{method_title}</strong><p>{method_description}</p></div>',
+                unsafe_allow_html=True)
+    st.subheader("Configure analysis")
 
     if analysis_type == "Aggregation":
         group_column = st.selectbox("Group by", columns)
@@ -355,9 +549,16 @@ def job_table():
     if not job_list:
         st.info("No jobs yet. Submit an analysis to get started.")
         return
-    selected = st.multiselect("Filter by status", list(STATUS_ICON),
-                              default=list(STATUS_ICON), key="job_status_filter")
-    filtered = [j for j in job_list if j["status"] in selected]
+    filter_col, search_col = st.columns([1.2, 1])
+    with filter_col:
+        selected = st.multiselect("Filter by status", list(STATUS_ICON),
+                                  default=list(STATUS_ICON), key="job_status_filter")
+    with search_col:
+        search = st.text_input("Search jobs", placeholder="Job ID, dataset or analysis",
+                               key="job_search").strip().lower()
+    filtered = [j for j in job_list if j["status"] in selected and
+                (not search or any(search in str(j.get(key, "")).lower()
+                                   for key in ("job_id", "dataset", "analysis")))]
     if not filtered:
         st.info("No jobs match the selected statuses.")
         return
@@ -387,10 +588,19 @@ def job_label(job):
 
 
 def show_result(job):
-    st.caption(f"{job['mode']} · {job['duration']:.3f} seconds · {job['output']}")
-    st.write("Settings", job["config"])
-    if any(job["cleaning"].values()):
-        st.write("Cleaning", job["cleaning"])
+    st.markdown(
+        f'<div class="context-strip"><div class="context-icon">✓</div>'
+        f'<div><div class="context-label">Completed analysis · {escape(job["job_id"][:8])}</div>'
+        f'<div class="context-value">{escape(job["analysis"])} · {escape(job["dataset"])}</div></div>'
+        f'<div class="context-meta"><span class="context-chip">{escape(job["mode"])}</span>'
+        f'<span class="context-chip">{job["duration"]:.3f} s</span></div></div>',
+        unsafe_allow_html=True,
+    )
+    with st.expander("Execution details and analysis settings"):
+        st.write("Output", job["output"])
+        st.write("Settings", job["config"])
+        if any(job["cleaning"].values()):
+            st.write("Cleaning", job["cleaning"])
     file = queue.result_file(job)
     if not file.exists():
         st.error("The saved result is no longer available on this server.")
@@ -415,10 +625,11 @@ def show_result(job):
     else:
         result = json.loads(file.read_text(encoding="utf-8"))
         if "rmse" in result:
-            rmse, r2 = st.columns(2)
+            rmse, r2, train, test = st.columns(4)
             rmse.metric("RMSE", f"{result['rmse']:.6g}")
             r2.metric("R²", "Undefined" if result["r2"] is None else f"{result['r2']:.6g}")
-            st.caption(f"Training rows: {result['training_rows']:,} · Test rows: {result['test_rows']:,}")
+            train.metric("Training rows", f"{result['training_rows']:,}")
+            test.metric("Test rows", f"{result['test_rows']:,}")
             st.write("Intercept", result["intercept"])
             st.subheader("Feature coefficients")
             coefficients = pd.DataFrame(list(result["coefficients"].items()),
@@ -427,7 +638,10 @@ def show_result(job):
             if not coefficients.empty:
                 st.bar_chart(coefficients.set_index("Feature"), color="#168A92", height=280)
         elif "clusters" in result:
-            st.caption(f"Rows: {result['rows']:,} · Training cost: {result['training_cost']:.6g}")
+            rows, clusters, cost = st.columns(3)
+            rows.metric("Rows", f"{result['rows']:,}")
+            clusters.metric("Clusters", len(result["clusters"]))
+            cost.metric("Training cost", f"{result['training_cost']:.6g}")
             cluster_df = pd.DataFrame(result["clusters"])
             st.dataframe(cluster_df, hide_index=True)
             if not cluster_df.empty:
@@ -435,8 +649,10 @@ def show_result(job):
                 sizes["cluster"] = sizes["cluster"].map(lambda x: f"Cluster {x}")
                 st.bar_chart(sizes.set_index("cluster")["size"], color="#168A92", height=280)
         else:
-            st.metric("Pearson correlation", f"{result['correlation']:.6g}")
-            st.caption(f"Complete pairs: {result['rows']:,}")
+            score, pairs = st.columns(2)
+            score.metric("Pearson correlation", f"{result['correlation']:.6g}")
+            pairs.metric("Complete pairs", f"{result['rows']:,}")
+            st.caption("Pearson r ranges from -1 to +1. Correlation does not establish causation.")
     st.download_button("Download result", data=file.read_bytes(),
                        file_name=job["job_id"] + file.suffix,
                        mime="text/csv" if file.suffix == ".csv" else "application/json")
@@ -470,6 +686,16 @@ def benchmarking(history):
             st.info("Measurements will appear when benchmark runs are recorded.")
             return
         summary = pd.DataFrame(rows)
+        batch_jobs = [j for j in history if j["benchmark"] and j["benchmark"]["batch"] == batch]
+        batch_counts = status_counts(batch_jobs)
+        a, b, c, d = st.columns(4)
+        a.metric("Scheduled runs", len(batch_jobs))
+        b.metric("Completed", batch_counts["Completed"])
+        c.metric("Running / queued", batch_counts["Running"] + batch_counts["Queued"])
+        d.metric("Failed", batch_counts["Failed"])
+        if batch_jobs:
+            st.progress(batch_counts["Completed"] / len(batch_jobs))
+        st.subheader("Measured performance")
         st.dataframe(summary, hide_index=True,
                      column_config={"Average (s)": st.column_config.NumberColumn(format="%.3f"),
                                     "Speedup": st.column_config.NumberColumn(format="%.2f"),
@@ -483,6 +709,7 @@ def benchmarking(history):
         worker_column = "Workers" if "Workers" in summary.columns else "Local threads"
         chart_data = completed_rows.copy()
         chart_data["Series"] = chart_data["Analysis"] + " · " + chart_data["Source job"]
+        st.caption("Speedup = baseline time / parallel time; efficiency = speedup / workers or local threads × 100%.")
         for label, metric in [("Execution time (seconds)", "Average (s)"),
                               ("Speedup (T₁ / Tₙ)", "Speedup"),
                               ("Efficiency (%)", "Efficiency (%)")]:
@@ -518,19 +745,25 @@ analytics_page = st.Page(analytics, title="Analytics", icon="📈")
 jobs_page = st.Page(jobs, title="Jobs Monitoring", icon="📋")
 results_page = st.Page(results, title="Results & Benchmarking", icon="📉")
 
-with st.sidebar:
-    st.markdown("## Cloud Diabetes Analytics")
-    st.caption("Cloud and Distributed Systems")
-    st.divider()
-    st.caption("Execution environment")
-    st.markdown(f"**{mode}**")
-    source = st.session_state.get("source")
-    if source:
-        st.caption("Active dataset")
-        st.write(source["name"])
-    else:
-        st.caption("No dataset selected")
-
 page = st.navigation([dashboard_page, dataset_page, prep_page, analytics_page,
-                      jobs_page, results_page])
+                      jobs_page, results_page], position="hidden")
+
+with st.sidebar:
+    st.markdown('<div class="brand"><div class="brand-icon">+</div><div><div class="brand-name">Cloud Diabetes</div><div class="brand-sub">Analytics platform</div></div></div>', unsafe_allow_html=True)
+    st.markdown('<div class="nav-group">Workspace</div>', unsafe_allow_html=True)
+    st.page_link(dashboard_page, label="Dashboard", icon=":material/dashboard:")
+    st.page_link(dataset_page, label="Datasets", icon=":material/folder_open:")
+    st.page_link(prep_page, label="Data preparation", icon=":material/tune:")
+    st.page_link(analytics_page, label="Analytics", icon=":material/insights:")
+    st.markdown('<div class="nav-group">Execution</div>', unsafe_allow_html=True)
+    st.page_link(jobs_page, label="Jobs monitoring", icon=":material/list_alt:")
+    st.page_link(results_page, label="Results & benchmarks", icon=":material/monitoring:")
+    source = st.session_state.get("source")
+    dataset = escape(str(source["name"])) if source else "No dataset selected"
+    st.markdown(
+        f'<div class="nav-context"><small>Execution environment</small><span class="mode-dot"></span> {escape(mode)}'
+        f'<small>Active dataset</small>{dataset}</div>',
+        unsafe_allow_html=True,
+    )
+
 page.run()
