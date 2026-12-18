@@ -14,3 +14,8 @@ data_set/
 
 # Editor
 .vscode/
+
+# Local Spark inputs, job history and results
+.analytics/
+artifacts/
+spark-warehouse/
