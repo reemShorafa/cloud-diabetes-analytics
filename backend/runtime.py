@@ -37,6 +37,7 @@ def _start_spark(workers):
     validate_config()
     builder = (SparkSession.builder.appName("Cloud Diabetes Analytics")
                .config("spark.sql.shuffle.partitions", "8")
+               .config("spark.sql.files.maxPartitionBytes", "32m")
                .config("spark.ui.showConsoleProgress", "false"))
     if MASTER:
         builder = (builder.master(MASTER)
@@ -125,7 +126,7 @@ def preview_rows(df):
 def select_dataset(upload=None):
     dataset_id = uuid4().hex
     if upload is None:
-        paths = sorted((ROOT / "data_set/raw").glob("*/*2008_Beneficiary_Summary_File_Sample_*.csv"))
+        paths = sorted((ROOT / "data_set/raw").glob("*/*Outpatient_Claims_Sample_*.csv"))
         if not paths:
             raise ValueError("No 2008 Beneficiary CSV samples were found in data_set/raw.")
         name = f"CMS 2008 Beneficiary ({len(paths)} samples)"

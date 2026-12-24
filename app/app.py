@@ -697,7 +697,7 @@ def benchmarking(history):
             st.progress(batch_counts["Completed"] / len(batch_jobs))
         st.subheader("Measured performance")
         st.dataframe(summary, hide_index=True,
-                     column_config={"Average (s)": st.column_config.NumberColumn(format="%.3f"),
+                     column_config={"Median (s)": st.column_config.NumberColumn(format="%.3f"),
                                     "Speedup": st.column_config.NumberColumn(format="%.2f"),
                                     "Efficiency (%)": st.column_config.NumberColumn(format="%.1f")})
         st.download_button("Download benchmark CSV", summary.to_csv(index=False),
@@ -710,7 +710,7 @@ def benchmarking(history):
         chart_data = completed_rows.copy()
         chart_data["Series"] = chart_data["Analysis"] + " · " + chart_data["Source job"]
         st.caption("Speedup = baseline time / parallel time; efficiency = speedup / workers or local threads × 100%.")
-        for label, metric in [("Execution time (seconds)", "Average (s)"),
+        for label, metric in [("Execution time (seconds)", "Median (s)"),
                               ("Speedup (T₁ / Tₙ)", "Speedup"),
                               ("Efficiency (%)", "Efficiency (%)")]:
             st.subheader(label)

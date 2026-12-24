@@ -108,5 +108,5 @@ class SparkTests(unittest.TestCase):
         self.assertEqual([r["Local threads"] for r in rows], [1, 2, 4, 8])
         for row in rows:
             self.assertEqual(row["Completed runs"], 1)
-            self.assertAlmostEqual(row["Speedup"], rows[0]["Average (s)"] / row["Average (s)"])
+            self.assertAlmostEqual(row["Speedup"], rows[0]["Median (s)"] / row["Median (s)"])
             self.assertAlmostEqual(row["Efficiency (%)"], row["Speedup"] * 100 / row["Local threads"])

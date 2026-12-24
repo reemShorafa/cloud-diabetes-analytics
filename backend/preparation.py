@@ -25,7 +25,7 @@ def load_dataset(spark, source):
     paths = source["paths"]
     if source["format"] == "csv":
         df = reader.csv(paths, header=True, inferSchema="schema" not in source,
-                        multiLine=True, escape='"', enforceSchema=False)
+                        multiLine=False, escape='"', enforceSchema=False)
     elif source["format"] == "json":
         df = reader.json(paths, multiLine=source.get("multiline", False))
     elif source["format"] == "parquet":

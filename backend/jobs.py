@@ -5,7 +5,7 @@ import threading
 from concurrent.futures import ThreadPoolExecutor
 from copy import deepcopy
 from datetime import datetime, timezone
-from statistics import mean
+from statistics import median
 from time import perf_counter, sleep
 from uuid import uuid4
 
@@ -158,7 +158,7 @@ def benchmark_summary(history, batch):
         for workers in WORKERS:
             times = [j["task_seconds"] for j in jobs
                      if j["workers"] == workers and j["status"] == "Completed"]
-            average = mean(times) if times else None
+            average = median(times) if times else None
             if workers == 1:
                 baseline = average
             speedup = baseline / average if baseline and average else None
@@ -166,7 +166,7 @@ def benchmark_summary(history, batch):
                 "Source job": original[:8], "Analysis": first["analysis"],
                 "Dataset": first["dataset"], "Mode": first["mode"],
                 "Workers" if first["mode"] == "Cluster" else "Local threads": workers,
-                "Completed runs": len(times), "Average (s)": average,
+                "Completed runs": len(times), "Median (s)": average,
                 "Speedup": speedup, "Efficiency (%)": 100 * speedup / workers if speedup else None,
             })
     return rows
