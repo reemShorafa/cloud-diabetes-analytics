@@ -15,7 +15,7 @@ import pandas as pd
 import streamlit as st
 
 from backend import runtime
-from backend.jobs import JobQueue, benchmark_summary, error_message
+from backend.jobs import JobQueue, benchmark_summary, error_message, save_profile
 from backend.preparation import load_dataset, prepare_dataset, profile_dataset
 
 st.set_page_config(page_title="Cloud Diabetes Analytics", page_icon="📊",
@@ -292,7 +292,7 @@ def dashboard():
     st.markdown(pipe + '</div>', unsafe_allow_html=True)
     a, b, c = st.columns(3)
     for col, mark, title, description, destination, label, icon in [
-        (a, "↑", "Load data", "Upload CSV, JSON or Parquet, or select CMS samples.", dataset_page, "Dataset Management", ":material/folder_open:"),
+        (a, "↑", "Load data", "Upload CSV, JSON or Parquet, or select CMS Outpatient Claims (5 samples).", dataset_page, "Dataset Management", ":material/folder_open:"),
         (b, "✓", "Prepare data", "Inspect quality, remove duplicates and handle missing values.", prep_page, "Data Preparation", ":material/tune:"),
         (c, "↗", "Run analytics", "Configure Spark analyses and review their results.", analytics_page, "Analytics", ":material/insights:"),
     ]:
@@ -305,7 +305,7 @@ def dashboard():
 
 
 def clear_dataset_preview():
-    for key in ("source", "dataset_preview", "profile", "cleaning", "cleaned"):
+    for key in ("source", "dataset_preview", "profile", "profile_path", "profile_error", "cleaning", "cleaned"):
         st.session_state.pop(key, None)
 
 
@@ -325,8 +325,8 @@ def datasets():
     with right:
         with st.container(border=True):
             st.subheader("CMS data source")
-            st.caption("Load the configured 2008 Beneficiary Summary samples from the project data directory.")
-            use_samples = st.button("Load 2008 Beneficiary samples", type="primary")
+            st.caption("Load CMS Outpatient Claims (5 samples) from the project data directory.")
+            use_samples = st.button("Load CMS Outpatient Claims (5 samples)", type="primary")
             st.caption("CMS DE-SynPUF is synthetic research data.")
     if use_samples or (uploaded_file is not None and "source" not in st.session_state):
         clear_dataset_preview()
@@ -373,26 +373,35 @@ def preparation():
                     st.session_state.profile = profile_dataset(df)
                 finally:
                     df.unpersist()
+                try:
+                    st.session_state.profile_path = save_profile(spark, source, st.session_state.profile)
+                except Exception as exc:
+                    st.session_state.profile_error = error_message(exc)
         except Exception as exc:
             st.error(error_message(exc))
             return
 
+    if "profile_path" in st.session_state:
+        st.caption(f"Profile saved to `{st.session_state.profile_path}`")
+    elif "profile_error" in st.session_state:
+        st.warning(f"The profile was calculated but could not be saved. {st.session_state.profile_error}")
+
     profile = st.session_state.profile
     rows, columns, missing, complete = st.columns(4)
-    missing_count = sum(c["missing"] for c in profile["details"])
-    cells = profile["rows"] * profile["columns"]
     rows.metric("Total rows", f"{profile['rows']:,}")
     columns.metric("Columns", profile["columns"])
-    missing.metric("Missing cells", f"{missing_count:,}")
-    complete.metric("Cell completeness", f"{100 * (cells - missing_count) / cells:.1f}%" if cells else "N/A")
+    missing.metric("Missing cells", f"{profile['missing_cells']:,}")
+    completeness = profile["completeness_pct"]
+    complete.metric("Cell completeness", f"{completeness:.1f}%" if completeness is not None else "N/A")
     detail_df = pd.DataFrame(profile["details"])
+    missing_pct = detail_df.pop("missing_pct")
     statistics_tab, quality_tab = st.tabs(["Column statistics", "Missing values"])
     with statistics_tab:
         st.dataframe(detail_df, hide_index=True)
     with quality_tab:
         if profile["rows"]:
             missing_df = detail_df[["column", "missing"]].copy()
-            missing_df["Missing (%)"] = missing_df["missing"] * 100 / profile["rows"]
+            missing_df["Missing (%)"] = missing_pct
             missing_df = missing_df.sort_values("Missing (%)", ascending=False)
             st.bar_chart(missing_df.head(15).set_index("column")["Missing (%)"],
                          color="#168A92", height=280)

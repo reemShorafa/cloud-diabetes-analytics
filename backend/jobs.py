@@ -43,6 +43,16 @@ def save_result(result, path):
         path.write_text(json.dumps(result, indent=2, allow_nan=False), encoding="utf-8")
 
 
+def save_profile(spark, source, profile):
+    key = f"profiles/{source['id']}/profile.json"
+    path = runtime.STATE / key
+    path.parent.mkdir(parents=True, exist_ok=True)
+    data = {"dataset": source["name"], "created_at": now(), **profile}
+    # Spark decimal minima and maxima need a lossless JSON representation.
+    path.write_text(json.dumps(data, indent=2, allow_nan=False, default=str), encoding="utf-8")
+    return runtime.store_file(spark, path, key, s3_only=True)
+
+
 class JobQueue:
     def __init__(self, directory=runtime.STATE / "jobs"):
         self.directory = directory

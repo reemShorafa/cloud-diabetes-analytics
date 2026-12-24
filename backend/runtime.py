@@ -95,8 +95,8 @@ def spark_session(workers=DEFAULT_WORKERS):
         yield _session
 
 
-def store_file(spark, path, key):
-    if not STORAGE:
+def store_file(spark, path, key, *, s3_only=False):
+    if not STORAGE or (s3_only and not STORAGE.startswith("s3a://")):
         return path.resolve().as_uri()
     destination = f"{STORAGE}/{key}"
     sc = spark.sparkContext
@@ -128,8 +128,8 @@ def select_dataset(upload=None):
     if upload is None:
         paths = sorted((ROOT / "data_set/raw").glob("*/*Outpatient_Claims_Sample_*.csv"))
         if not paths:
-            raise ValueError("No 2008 Beneficiary CSV samples were found in data_set/raw.")
-        name = f"CMS 2008 Beneficiary ({len(paths)} samples)"
+            raise ValueError("No CMS Outpatient Claims CSV samples were found in data_set/raw.")
+        name = f"CMS Outpatient Claims ({len(paths)} samples)"
         fmt = "csv"
     else:
         name = Path(upload.name).name

@@ -5,14 +5,15 @@ import io
 import json
 import tempfile
 import unittest
+from datetime import datetime, timezone
 from pathlib import Path
-from unittest.mock import patch
+from unittest.mock import MagicMock, patch
 
 import pyarrow as pa
 import pyarrow.parquet as pq
 
 from backend import analytics, runtime
-from backend.jobs import JobQueue, benchmark_summary
+from backend.jobs import JobQueue, benchmark_summary, save_profile
 from backend.preparation import load_dataset, prepare_dataset, profile_dataset
 
 
@@ -48,6 +49,28 @@ class SparkTests(unittest.TestCase):
             self.assertAlmostEqual(dict(averages.collect())["B"], 4.25)
             with self.assertRaises(ValueError):
                 analytics.aggregation_analysis(df, "g", "Average", "g")
+
+    def test_save_profile(self):
+        source, _ = upload("claims.csv", b"group,amount\nA,10\nB,\n")
+        with runtime.spark_session() as spark:
+            profile = profile_dataset(load_dataset(spark, source))
+            location = save_profile(spark, source, profile)
+        key = f"profiles/{source['id']}/profile.json"
+        path = self.directory / key
+        self.assertEqual(location, path.as_uri())
+        saved = json.loads(path.read_text(encoding="utf-8"))
+        self.assertEqual(saved.pop("dataset"), source["name"])
+        self.assertEqual(datetime.fromisoformat(saved.pop("created_at")).tzinfo, timezone.utc)
+        self.assertEqual(saved, json.loads(json.dumps(profile)))
+        self.assertEqual(saved["missing_cells"], 1)
+        self.assertEqual(saved["completeness_pct"], 75)
+        self.assertEqual(saved["details"][1]["missing_pct"], 50)
+
+        with patch.object(runtime, "STORAGE", "s3a://test-bucket/prefix"):
+            spark = MagicMock()
+            self.assertEqual(save_profile(spark, source, profile), f"{runtime.STORAGE}/{key}")
+            target = spark.sparkContext._jvm.org.apache.hadoop.fs.Path.return_value
+            target.getFileSystem.return_value.copyFromLocalFile.assert_called_once()
 
     def test_json_and_parquet(self):
         rows = [{"x": n, "y": n * 2} for n in range(12)]

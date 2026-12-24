@@ -78,10 +78,15 @@ def profile_dataset(df):
         details.append({
             "column": name, "type": dtype,
             "missing": stats[f"missing{i}"], "distinct": stats[f"distinct{i}"],
+            "missing_pct": 100 * stats[f"missing{i}"] / stats["rows"] if stats["rows"] else None,
             "min": stats.get(f"min{i}"), "max": stats.get(f"max{i}"),
             "average": stats.get(f"avg{i}"),
         })
+    missing_cells = sum(c["missing"] for c in details)
+    cells = stats["rows"] * len(fields)
     return {"rows": stats["rows"], "columns": len(fields), "types": df.dtypes,
+            "missing_cells": missing_cells,
+            "completeness_pct": 100 * (cells - missing_cells) / cells if cells else None,
             "details": details}
 
 
