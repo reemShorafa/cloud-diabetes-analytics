@@ -1,18 +1,66 @@
 # Cloud Diabetes Analytics
 
-## Run locally in PowerShell
+A web application for analyzing synthetic Medicare claims with Apache Spark. Users load a dataset, check and clean it, run four analyses, follow the jobs, and compare the performance of 1, 2, 4 and 8 workers. It runs on Amazon EC2 and stores datasets, profiles and results in Amazon S3.
 
-Use Python 3.11 and JDK 21. These paths match the existing machine. Run the install line when setting up the environment or changing dependencies.
+**Tools:** Python 3.11, PySpark 4.0.2 (Spark SQL and MLlib), Streamlit, Java 21, Amazon EC2 and Amazon S3.
 
-```powershell
-Set-Location 'C:\Users\01\Desktop\2027\cloud\project'
-$env:JAVA_HOME = 'C:\Program Files\Java\jdk-21.0.11'
-$env:Path = "$env:JAVA_HOME\bin;$env:Path"
-.\.venv\Scripts\python.exe -m pip install --no-cache-dir -r requirements.txt
-.\.venv\Scripts\python.exe -m streamlit run .\app\app.py
+## Live site
+
+http://3.209.231.61:8501
+
+The site works only while the EC2 machines are running.
+
+1. Open **Datasets** and select **Load CMS Outpatient Claims (5 samples)**. The data is already on the server, so there is nothing to download.
+2. Open **Analytics**, choose an analysis and its columns, and select **Submit job**.
+3. Follow the job in **Jobs monitoring**.
+4. Open **Results & benchmarks** to see the result and download it.
+
+| Analysis | Method |
+|---|---|
+| Supervised Learning | Linear Regression |
+| Unsupervised Learning | K-Means clustering |
+| Statistical Analysis | Pearson correlation |
+| Aggregation | Count or average by group |
+
+## Dataset
+
+The data is CMS DE-SynPUF, a synthetic Medicare dataset. It does not describe real patients. The sample dataset has five Outpatient Claims files, about 770 MB and 3,955,790 rows in total.
+
+The files are too large for this repository. To use the sample button on your own computer, download the Outpatient Claims files for samples 1 to 5 from [CMS](https://www.cms.gov/data-research/statistics-trends-and-reports/medicare-claims-synthetic-public-use-files/cms-2008-2010-data-entrepreneurs-synthetic-public-use-file-de-synpuf), unzip them, and place them like this:
+
+```text
+data_set/raw/1/DE1_0_2008_to_2010_Outpatient_Claims_Sample_1.csv
+data_set/raw/2/DE1_0_2008_to_2010_Outpatient_Claims_Sample_2.csv
+...
 ```
 
-Open the local URL printed by Streamlit. To run the integration tests in the same environment, use `.\.venv\Scripts\python.exe -m unittest discover -s tests -v`.
+You can also run the app without these files and upload your own CSV, JSON or Parquet file.
+
+## Run locally
+
+Install Python 3.11, JDK 21 and Git, and set `JAVA_HOME` to the JDK folder.
+
+Windows PowerShell:
+
+```powershell
+git clone https://github.com/reemShorafa/cloud-diabetes-analytics.git
+cd cloud-diabetes-analytics
+py -3.11 -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt
+.\.venv\Scripts\python.exe -m streamlit run app/app.py
+```
+
+Linux or macOS:
+
+```bash
+git clone https://github.com/reemShorafa/cloud-diabetes-analytics.git
+cd cloud-diabetes-analytics
+python3.11 -m venv .venv
+.venv/bin/python -m pip install -r requirements.txt
+.venv/bin/python -m streamlit run app/app.py
+```
+
+Open the local URL printed by Streamlit. To run the tests, replace `streamlit run app/app.py` with `unittest discover -s tests -v`.
 
 ## Workflow
 
@@ -34,6 +82,26 @@ The app runs one queue per server and saves uploads, job history and results und
 Select completed jobs under **Results & Benchmarking → Benchmarking**. By default, the benchmark reports the median of 3 runs per configuration. You can choose one to three runs. The app measures the complete task from reading through local result creation, excluding Spark startup, queue time and cloud upload. The separate duration in job history includes startup and upload.
 
 The table uses successful runs from the same batch and original job. Speedup is the one-worker median time divided by the median time for the current worker count. Efficiency is speedup divided by worker count, expressed as a percentage. Local mode varies Spark threads on one computer using `local[1]`, `local[2]`, `local[4]` and `local[8]`. Local timing cannot establish multi-host performance. Repeated trials may benefit from warmed caches and the JVM.
+
+### Measured results
+
+Median task time of 3 runs on the CMS Outpatient Claims data, measured on the AWS cluster below:
+
+| Workers | K-Means (s) | Speedup | Aggregation (s) | Speedup |
+|---:|---:|---:|---:|---:|
+| 1 | 128.915 | 1.00 | 20.595 | 1.00 |
+| 2 | 79.129 | 1.63 | 16.474 | 1.25 |
+| 4 | 45.188 | 2.85 | 12.055 | 1.71 |
+| 8 | 37.069 | 3.48 | 10.555 | 1.95 |
+
+## AWS deployment
+
+- **Machines:** eight Amazon EC2 `t3.medium` instances (2 vCPU and 4 GB RAM each) form a Spark standalone cluster.
+- **First machine:** runs the Spark master, one worker, and the Streamlit site. The Spark driver runs inside the site process (client mode).
+- **Other seven machines:** run one Spark worker each. Six of them were created from an Amazon Machine Image (AMI) of the first worker.
+- **Storage:** Amazon S3 holds `inputs/`, `profiles/` and `results/`. Job history stays on the disk of the first machine.
+- **Startup:** the workers were first started with AWS Systems Manager Run Command. Spark and the site now start automatically when the machines boot.
+- **Workers per job:** a normal job uses one worker. The benchmark runs with 1, 2, 4 and 8 workers.
 
 ## Cloud configuration
 
